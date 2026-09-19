@@ -1,0 +1,4 @@
+tkinter
+tkintervideo
+opencv-python
+Pillow
