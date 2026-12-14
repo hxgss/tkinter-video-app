@@ -1,4 +1,1 @@
-tkinter
-tkintervideo
-opencv-python
-Pillow
+python-vlc

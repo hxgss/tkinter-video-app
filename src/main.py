@@ -1,25 +1,37 @@
-from tkinter import Tk, Button, Frame, BOTH, Toplevel, HORIZONTAL, Scale
+from tkinter import Tk, Button, Frame, BOTH, Toplevel, HORIZONTAL, Scale, filedialog
+
 import vlc
+
 import os
+
 import threading
+
 import time
+
 import sys
+
 
 def resource_path(relative_path):
     """ Get absolute path to resource, works for dev and for PyInstaller """
+
     try:
         base_path = sys._MEIPASS
     except Exception:
-        base_path = os.path.abspath(".")
+        base_path = os.path.dirname(os.path.abspath(__file__))
+
     return os.path.join(base_path, relative_path)
 
+
 VIDEO_PATH = resource_path("sample.mp4")
+
 
 class MainApp:
     def __init__(self, master):
         self.master = master
+
         master.title("Video Player")
         master.attributes('-fullscreen', True)
+        master.bind("<Escape>", lambda event: master.destroy())
 
         self.frame = Frame(master, bg="#704ca0")
         self.frame.pack(expand=True, fill=BOTH)
@@ -38,13 +50,27 @@ class MainApp:
         self.button.pack(expand=True)
 
     def open_video_player(self):
-        VideoPlayer(self.master, VIDEO_PATH)
+        video_path = filedialog.askopenfilename(
+            title="Choose a video",
+            initialdir=os.path.dirname(VIDEO_PATH),
+            filetypes=[
+                ("Video files", "*.mp4 *.mkv *.avi *.mov *.webm"),
+                ("All files", "*.*"),
+            ],
+        )
+
+        if video_path:
+            VideoPlayer(self.master, video_path)
+
 
 class VideoPlayer:
     def __init__(self, master, video_path):
+        self.closed = False
+
         self.window = Toplevel(master)
         self.window.title("Video Player")
         self.window.attributes('-fullscreen', True)
+        self.window.bind("<Escape>", lambda event: self.close_player())
 
         self.video_frame = Frame(self.window, bg="black")
         self.video_frame.pack(fill=BOTH, expand=True)
@@ -56,6 +82,7 @@ class VideoPlayer:
         # Get the window handle for embedding
         self.window.update_idletasks()
         handle = self.video_frame.winfo_id()
+
         if os.name == "nt":  # Windows
             self.player.set_hwnd(handle)
         else:
@@ -72,10 +99,11 @@ class VideoPlayer:
 
         # Play/Pause button
         self.is_paused = False
+
         self.play_pause_btn = Button(
             self.controls_frame, text="⏸", font=("Open Sans", 12),
-            command=self.toggle_play_pause, bg="#222", fg="#704ca0", 
-            relief="flat", highlightbackground="#222", highlightcolor="#8c4ae2", 
+            command=self.toggle_play_pause, bg="#222", fg="#704ca0",
+            relief="flat", highlightbackground="#222", highlightcolor="#8c4ae2",
             highlightthickness=0, borderwidth=0, activebackground="#222", activeforeground="#8c4ae2",
             border=0
         )
@@ -89,12 +117,14 @@ class VideoPlayer:
             highlightthickness=0, troughcolor="#222", sliderlength=20,
             sliderrelief="flat", activebackground="#8c4ae2"
         )
-        self.volume_scale.set(69)
+        self.volume_scale.set(100)
         self.volume_scale.pack(side="right")
+
         self.player.audio_set_volume(100)
 
         # Seeker (position slider)
         screen_width = self.window.winfo_screenwidth()
+
         self.seeker = Scale(
             self.controls_frame, from_=0, to=1000, orient=HORIZONTAL,
             length=screen_width, showvalue=0, bg="#704ca0", fg="black", relief="flat", activebackground="#8c4ae2",
@@ -104,6 +134,7 @@ class VideoPlayer:
             command=self.seek_video
         )
         self.seeker.pack(side="top")
+
         self.seeker_dragging = False
 
         # Hide close button initially
@@ -142,6 +173,7 @@ class VideoPlayer:
     def seek_video(self, val):
         if self.seeker_dragging:
             length = self.player.get_length()
+
             if length > 0:
                 pos = int(val) / 1000.0
                 self.player.set_position(pos)
@@ -154,24 +186,32 @@ class VideoPlayer:
         self.seek_video(self.seeker.get())
 
     def update_seeker(self):
-        while True:
+        while not self.closed:
             if self.player is not None and not self.seeker_dragging:
                 length = self.player.get_length()
+
                 if length > 0:
                     pos = self.player.get_position()
                     self.seeker.set(int(pos * 1000))
+
             time.sleep(0.2)
 
     def on_video_end(self, event):
+        self.closed = True
+
         self.play_pause_btn.destroy()
         self.volume_scale.destroy()
         self.seeker.destroy()
+
         self.close_btn.pack(side="left", fill=BOTH, expand=True)
 
     def close_player(self):
+        self.closed = True
+
         self.player.stop()
         self.window.destroy()
         self.window.master.destroy()
+
 
 if __name__ == "__main__":
     root = Tk()
